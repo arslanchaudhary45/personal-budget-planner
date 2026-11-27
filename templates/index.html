@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+  <form method="get" action="{{ url_for('index') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="month">Month</label>
+        <input type="month" id="month" name="month" value="{{ month }}" required>
+      </div>
+      <div class="field">
+        <label for="category-filter">Expense category filter</label>
+        <select id="category-filter" name="category">
+          <option value="">All categories</option>
+          {% for c in categories %}
+          <option value="{{ c }}" {{ 'selected' if c.lower() == category_filter.lower() else '' }}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <button class="btn" type="submit">Show month</button>
+  </form>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="label">Total budgeted</div><div class="value">{{ money(stats.budgeted) }}</div></div>
+  <div class="stat"><div class="label">Total spent</div><div class="value">{{ money(stats.spent) }}</div></div>
+  <div class="stat"><div class="label">Remaining</div><div class="value {{ 'red' if stats.remaining < 0 else 'green' }}">{{ money(stats.remaining) }}</div></div>
+  <div class="stat"><div class="label">Categories</div><div class="value">{{ stats.categories }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Set a budget</h2>
+  <form method="post" action="{{ url_for('set_budget') }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="budget-category">Category</label>
+        <input type="text" id="budget-category" name="category" placeholder="e.g. Food" required>
+      </div>
+      <div class="field">
+        <label for="budget-amount">Amount</label>
+        <input type="number" id="budget-amount" name="amount" min="0.01" step="0.01" placeholder="e.g. 20000" required>
+      </div>
+    </div>
+    <button class="btn" type="submit">Set budget for {{ month }}</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Add an expense</h2>
+  <form method="post" action="{{ url_for('add_expense') }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="expense-category">Category</label>
+        <input type="text" id="expense-category" name="category" placeholder="e.g. Food" required>
+      </div>
+      <div class="field">
+        <label for="expense-amount">Amount</label>
+        <input type="number" id="expense-amount" name="amount" min="0.01" step="0.01" placeholder="e.g. 1500" required>
+      </div>
+      <div class="field">
+        <label for="expense-date">Date</label>
+        <input type="date" id="expense-date" name="date" value="{{ month }}-01" required>
+      </div>
+      <div class="field">
+        <label for="expense-note">Note (optional)</label>
+        <input type="text" id="expense-note" name="note" placeholder="e.g. Groceries">
+      </div>
+    </div>
+    <button class="btn" type="submit">Add expense</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Report for {{ month }}</h2>
+  {% if rows %}
+  <table>
+    <thead>
+      <tr><th>Category</th><th class="num">Budgeted</th><th class="num">Spent</th><th class="num">Remaining</th><th>Progress (spent vs budget)</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><strong>{{ r.category }}</strong></td>
+        <td class="num">{{ money(r.budgeted) }}</td>
+        <td class="num">{{ money(r.spent) }}</td>
+        <td class="num">{{ money(r.remaining) }}</td>
+        <td>
+          <div class="progress {{ 'over' if r.over else '' }}"><span style="width: {{ '%.1f'|format(r.pct) }}%"></span></div>
+          <span class="help">{{ '%.0f'|format(r.pct) }}% spent</span>
+        </td>
+        <td><span class="badge {{ r.badge }}">{{ r.status }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td><strong>TOTAL</strong></td>
+        <td class="num"><strong>{{ money(stats.budgeted) }}</strong></td>
+        <td class="num"><strong>{{ money(stats.spent) }}</strong></td>
+        <td class="num"><strong>{{ money(stats.remaining) }}</strong></td>
+        <td></td>
+        <td>
+          {% if stats.remaining < 0 %}
+          <span class="badge red">OVER by {{ money(-stats.remaining) }}</span>
+          {% else %}
+          <span class="badge green">UNDER by {{ money(stats.remaining) }}</span>
+          {% endif %}
+        </td>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+  <p class="empty">Nothing to report for {{ month }} yet. Set a budget or add an expense above.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Expenses — {{ month }}{% if category_filter %} ({{ category_filter }}){% endif %}</h2>
+  {% if expenses %}
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Category</th><th class="num">Amount</th><th>Note</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for e in expenses %}
+      <tr>
+        <td>{{ e.date }}</td>
+        <td><strong>{{ e.category }}</strong></td>
+        <td class="num">{{ money(e.amount) }}</td>
+        <td>{{ e.note or '&ndash;' }}</td>
+        <td>
+          <form class="inline" method="post" action="{{ url_for('delete_expense', expense_id=e.id, month=month) }}">
+            <button class="btn small danger" type="submit" data-confirm="Delete expense #{{ e.id }} ({{ e.category }} {{ money(e.amount) }})?">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No expenses recorded for this month{% if category_filter %} in {{ category_filter }}{% endif %}.</p>
+  {% endif %}
+</div>
+{% endblock %}
